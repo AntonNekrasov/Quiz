@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String            @id @default(cuid())
+  email        String            @unique
+  passwordHash String?
+  role         Role              @default(CANDIDATE)
+  createdAt    DateTime          @default(now())
+  profile      CandidateProfile?
+  attempts     QuizAttempt[]
+  reviewed     CandidateReview[] @relation("CandidateRelation")
+  reviews      CandidateReview[] @relation("ReviewerRelation")
+}
+
+enum Role {
+  CANDIDATE
+  ADMIN
+}
+
+model CandidateProfile {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id])
+  fullName   String?
+  phone      String?
+  telegram   String?
+  linkedIn   String?
+  github     String?
+  university String?
+  motivation String?
+  createdAt  DateTime @default(now())
+}
+
+model Quiz {
+  id              String        @id @default(cuid())
+  title           String
+  description     String?
+  durationMinutes Int           @default(30)
+  isActive        Boolean       @default(false)
+  questions       Question[]
+  attempts        QuizAttempt[]
+}
+
+model Question {
+  id                String       @id @default(cuid())
+  quizId            String
+  quiz              Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  type              QuestionType
+  category          Category
+  difficulty        Difficulty   @default(EASY)
+  text              String
+  optionsJson       Json?
+  correctAnswerJson Json?
+  points            Int
+  order             Int          @default(0)
+  answers           Answer[]
+}
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  SHORT_TEXT
+  CODING
+}
+
+enum Category {
+  JS
+  WEB
+  LOGIC
+  BACKEND
+  MOTIVATION
+  DEBUGGING
+  CSS
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+}
+
+model QuizAttempt {
+  id              String        @id @default(cuid())
+  quizId          String
+  quiz            Quiz          @relation(fields: [quizId], references: [id])
+  userId          String
+  user            User          @relation(fields: [userId], references: [id])
+  startedAt       DateTime      @default(now())
+  submittedAt     DateTime?
+  status          AttemptStatus @default(IN_PROGRESS)
+  totalScore      Int?
+  jsScore         Int?
+  webScore        Int?
+  logicScore      Int?
+  motivationScore Int?
+  answers         Answer[]
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  EXPIRED
+}
+
+model Answer {
+  id              String      @id @default(cuid())
+  attemptId       String
+  attempt         QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId      String
+  question        Question    @relation(fields: [questionId], references: [id])
+  answerJson      Json?
+  isCorrect       Boolean?
+  score           Int?
+  manualScore     Int?
+  reviewerComment String?
+
+  @@unique([attemptId, questionId])
+}
+
+model CandidateReview {
+  id         String       @id @default(cuid())
+  userId     String
+  candidate  User         @relation("CandidateRelation", fields: [userId], references: [id])
+  reviewerId String?
+  reviewer   User?        @relation("ReviewerRelation", fields: [reviewerId], references: [id])
+  status     ReviewStatus @default(NEW)
+  notes      String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+}
+
+enum ReviewStatus {
+  NEW
+  PASSED
+  MAYBE
+  REJECTED
+  INTERVIEW
+}
